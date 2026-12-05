@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/UiaDriver.Protocol/UiaDriver.Protocol.csproj" />
+    <Project Path="src/UiaDriver/UiaDriver.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/UiaDriver.Tests/UiaDriver.Tests.csproj" />
+  </Folder>
+</Solution>

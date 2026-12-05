@@ -1,0 +1,6 @@
+{
+  "sdk": {
+    "rollForward": "latestMajor",
+    "minimumVersion": "8.0.100"
+  }
+}
