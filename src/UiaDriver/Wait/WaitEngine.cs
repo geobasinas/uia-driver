@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using UiaDriver.Actions;
 using UiaDriver.Interop;
 using UiaDriver.Protocol;
 using UiaDriver.Uia;
@@ -93,7 +94,9 @@ public sealed class WaitEngine(UiaDispatcher dispatcher, ElementStore store)
                             "exists" => EvalExists(uia, root, condition),
                             "notExists" => EvalNotExists(uia, root, condition),
                             "property" => EvalProperty(uia, root, condition),
-                            "settled" => (Environment.TickCount64 - clock.Read() >= quietMs, null),
+                            // input injection counts as activity: without it, settled matches in the false
+                            // silence while keystrokes are still queued in the target, unprocessed
+                            "settled" => (Environment.TickCount64 - Math.Max(clock.Read(), Input.LastInjectionTickCount64) >= quietMs, null),
                             _ => throw new ArgumentException($"unknown wait condition type '{condition.Type}'"),
                         };
                     });
@@ -121,7 +124,8 @@ public sealed class WaitEngine(UiaDispatcher dispatcher, ElementStore store)
         var found = Find(uia, root, condition);
         if (found == null)
             return (false, null);
-        var id = store.Add(found, store.CurrentGeneration);
+        var generation = store.CurrentGeneration == 0 ? store.BeginGeneration() : store.CurrentGeneration;
+        var id = store.Add(found, generation);
         return (true, id);
     }
 
@@ -143,7 +147,12 @@ public sealed class WaitEngine(UiaDispatcher dispatcher, ElementStore store)
 
         element.GetCurrentPropertyValue(propId, out var value);
         var matches = CompareValue(value, condition.Op ?? "equals", condition.Value);
-        var id = matches ? store.Add(element, store.CurrentGeneration) : null;
+        string? id = null;
+        if (matches)
+        {
+            var generation = store.CurrentGeneration == 0 ? store.BeginGeneration() : store.CurrentGeneration;
+            id = store.Add(element, generation);
+        }
         return (matches, id);
     }
 
@@ -206,7 +215,9 @@ public sealed class WaitEngine(UiaDispatcher dispatcher, ElementStore store)
 
 internal sealed class MutationClock
 {
-    private long _lastMutation = Environment.TickCount64;
+    // starts "long ago": a UI that has been quiet all along should match settled immediately,
+    // not only after paying a full quiet period
+    private long _lastMutation = 0;
     public void Touch() => Interlocked.Exchange(ref _lastMutation, Environment.TickCount64);
     public long Read() => Interlocked.Read(ref _lastMutation);
 }

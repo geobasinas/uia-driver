@@ -141,8 +141,12 @@ when `clearFirst` is set. Unicode is full-fidelity (KEYEVENTF_UNICODE). Chords:
 `ctrl`, `shift`, `alt`, `win` modifiers plus key names (`enter`, `f4`, `a`…).
 Scroll `delta` is in wheel units (120 per notch), negative = down.
 
-Note: injected keystrokes land in whatever has focus and are processed by the target
-at its own pace — verify outcomes through a fresh snapshot or `wait.for`.
+Note: injected keystrokes land in whatever has foreground focus and are processed by the
+target at its own pace — verify outcomes through a fresh snapshot or `wait.for`.
+When typing with `id`, the server verifies focus actually landed and fails loudly rather
+than spray keystrokes into the wrong window; Windows blocks focus stealing, so for
+background windows prefer semantic text entry (`uia.action` `setValue`), which does not
+depend on focus or foreground state at all.
 
 ### wait.for
 

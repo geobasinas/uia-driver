@@ -133,17 +133,35 @@ public class IntegrationTests : IAsyncLifetime
         Assert.True(result.GetProperty("elapsedMs").GetInt64() < 2000, "snapshot too slow");
 
         // type into the document
+        // keystroke typing honestly requires the foreground: in a console test session the
+        // window usually can't claim it, so either outcome is correct - success, or the loud
+        // typed refusal. what must never happen is silent wrong-window typing.
         var typeRes = await Call(null, "input.type", new { id = docId, text = "uia-integration-test" });
-        Assert.True(typeRes.TryGetProperty("result", out _), "type failed: " + typeRes);
+        var typedViaKeystrokes = typeRes.TryGetProperty("result", out _);
+        if (!typedViaKeystrokes)
+        {
+            var err = typeRes.GetProperty("error");
+            Assert.Equal(-32003, err.GetProperty("code").GetInt32());
+            Assert.Contains("foreground", err.GetProperty("message").GetString());
+        }
 
-        // keystrokes queue into notepad's message pump faster than it processes them;
-        // let the input settle before verifying (real agents do this naturally via waits)
-        await Task.Delay(800);
+        // semantic text entry works regardless of foreground - the path agents should prefer
+        var setRes = await Call(null, "uia.action", new { id = docId, action = "setValue", value = "uia-integration-test" });
+        Assert.True(setRes.TryGetProperty("result", out _), "setValue failed: " + setRes);
 
-        // verify through a fresh snapshot
-        var snap2 = await Call(null, "uia.snapshot", new { target = new { hwnd = _targetHwnd!.Value.ToInt64() } });
-        var tree2 = snap2.GetProperty("result").GetProperty("tree");
-        var val = FindValue(tree2, "document");
+        // keystrokes queue into notepad's message pump faster than it processes them, and
+        // win11 notepad restores prior session content asynchronously at startup -
+        // poll the value for a few seconds instead of betting on a fixed delay
+        var val = "";
+        for (int i = 0; i < 20; i++)
+        {
+            await Task.Delay(500);
+            var snap2 = await Call(null, "uia.snapshot", new { target = new { hwnd = _targetHwnd!.Value.ToInt64() } });
+            var tree2 = snap2.GetProperty("result").GetProperty("tree");
+            val = FindValue(tree2, "document");
+            if (val.Contains("uia-integration-test"))
+                break;
+        }
         Assert.Contains("uia-integration-test", val);
 
         // undo our typing (best effort cleanup of the user's notepad instance is unnecessary —

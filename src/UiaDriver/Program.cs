@@ -45,6 +45,15 @@ public static class Program
 
     private static async Task<int> Serve(string[] args)
     {
+        // single instance: two daemons on one pipe means clients connect to a random one.
+        // a named mutex is the canonical answer — the pipe ACL doesn't stop a second listener.
+        using var instanceMutex = new System.Threading.Mutex(initiallyOwned: true, @"Local\uia-driver-single-instance", out bool createdNew);
+        if (!createdNew)
+        {
+            Console.Error.WriteLine("error: another uia-driver daemon is already running. Stop it first.");
+            return 1;
+        }
+
         var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) =>
         {

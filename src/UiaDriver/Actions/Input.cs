@@ -13,8 +13,17 @@ public static class Input
 {
     private static readonly int InputSize = Marshal.SizeOf<Win32.INPUT>();
 
+    // wall-clock time of the most recent injected input. the settled-wait uses this to
+    // avoid matching during the false silence before the target processes its input queue.
+    private static long _lastInjectionTicks = Environment.TickCount64 - 60_000; // "long ago" at startup
+
+    public static long LastInjectionTickCount64 => Interlocked.Read(ref _lastInjectionTicks);
+
+    private static void MarkInjection() => Interlocked.Exchange(ref _lastInjectionTicks, Environment.TickCount64);
+
     public static void TypeText(string text, int delayMsPerChar = 0)
     {
+        MarkInjection();
         // KEYEVENTF_UNICODE handles arbitrary unicode including surrogate pairs correctly
         var inputs = new List<Win32.INPUT>();
         foreach (var rune in text.EnumerateRunes())
@@ -32,6 +41,7 @@ public static class Input
     /// <summary>Send a key chord like "ctrl+s", "alt+f4", "shift+tab", "enter".</summary>
     public static void SendChord(string chord)
     {
+        MarkInjection();
         var parts = chord.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0)
             throw new ArgumentException("empty chord");
@@ -64,6 +74,7 @@ public static class Input
 
     public static void Click(int x, int y, string button = "left")
     {
+        MarkInjection();
         uint down, up;
         switch (button.ToLowerInvariant())
         {
@@ -85,6 +96,7 @@ public static class Input
 
     public static void Scroll(int x, int y, int delta, bool horizontal)
     {
+        MarkInjection();
         // wheel units: positive = up/left, negative = down/right; 120 per notch
         MoveTo(x, y);
         var flag = horizontal ? Win32.MOUSEEVENTF_HWHEEL : Win32.MOUSEEVENTF_WHEEL;

@@ -149,7 +149,10 @@ public sealed class MethodRouter(
         if (found.Count == 0)
             throw new RpcException(RpcErrorCodes.ElementNotFound, "no element matches the selector");
 
-        var ids = found.Select(el => store.Add(el, store.CurrentGeneration)).ToList();
+        // ids minted outside a snapshot still belong to a generation, so staleness
+        // diagnostics read correctly and eviction bookkeeping stays consistent
+        var generation = store.CurrentGeneration == 0 ? store.BeginGeneration() : store.CurrentGeneration;
+        var ids = found.Select(el => store.Add(el, generation)).ToList();
         return new { ids, count = ids.Count, ambiguous = ids.Count > 1 };
     }
 
@@ -175,7 +178,7 @@ public sealed class MethodRouter(
         if (req.Id != null)
         {
             var element = store.Resolve(req.Id);
-            await dispatcher.RunAsync(uia =>
+            var focusOk = await dispatcher.RunAsync(uia =>
             {
                 element.SetFocus();
                 if (req.ClearFirst)
@@ -186,7 +189,22 @@ public sealed class MethodRouter(
                 return 0;
             }, ct);
             // focus needs a moment to land cross-process
-            await Task.Delay(50, ct);
+            await Task.Delay(80, ct);
+
+            // keystrokes go to whatever has foreground focus. HasKeyboardFocus is NOT sufficient
+            // proof — an element can hold logical focus within a background window while keystrokes
+            // still land in the foreground window. The honest check is the foreground window itself.
+            var targetRootHwnd = await dispatcher.RunAsync(uia =>
+            {
+                element.get_CurrentNativeWindowHandle(out var controlHwnd);
+                return controlHwnd != IntPtr.Zero ? Win32.GetAncestor(controlHwnd, Win32.GA_ROOT) : IntPtr.Zero;
+            }, ct);
+            var foreground = Win32.GetForegroundWindow();
+            if (targetRootHwnd == IntPtr.Zero || foreground != targetRootHwnd)
+                throw new RpcException(RpcErrorCodes.ActionFailed,
+                    "the target window is not in the foreground — keystrokes would land in whatever window is. " +
+                    "Bring the window forward first, or use 'uia.action setValue' for semantic text entry " +
+                    "that works on background windows.");
         }
         else if (req.ClearFirst)
         {

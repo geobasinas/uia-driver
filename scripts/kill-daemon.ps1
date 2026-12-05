@@ -1,0 +1,1 @@
+Get-CimInstance Win32_Process | Where-Object {$_.CommandLine -like '*UiaDriver*serve*' -or $_.Name -eq 'uia-driver.exe'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
