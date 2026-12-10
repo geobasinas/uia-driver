@@ -192,17 +192,29 @@ public sealed class MethodRouter(
             await Task.Delay(80, ct);
 
             // keystrokes go to whatever has foreground focus. HasKeyboardFocus is NOT sufficient
-            // proof — an element can hold logical focus within a background window while keystrokes
+            // proof â€” an element can hold logical focus within a background window while keystrokes
             // still land in the foreground window. The honest check is the foreground window itself.
+            // Windowless controls (WPF/WinUI/Electron) have NativeWindowHandle == 0, so walk up
+            // the UIA tree to find the hosting HWND.
             var targetRootHwnd = await dispatcher.RunAsync(uia =>
             {
-                element.get_CurrentNativeWindowHandle(out var controlHwnd);
-                return controlHwnd != IntPtr.Zero ? Win32.GetAncestor(controlHwnd, Win32.GA_ROOT) : IntPtr.Zero;
+                var cur = element;
+                uia.get_ControlViewWalker(out var walker);
+                for (int i = 0; i < 64 && cur != null; i++)
+                {
+                    cur.get_CurrentNativeWindowHandle(out var controlHwnd);
+                    if (controlHwnd != IntPtr.Zero)
+                        return Win32.GetAncestor(controlHwnd, Win32.GA_ROOT);
+                    if (walker == null || walker.GetParentElement(cur, out var parent) < 0)
+                        break;
+                    cur = parent;
+                }
+                return IntPtr.Zero;
             }, ct);
             var foreground = Win32.GetForegroundWindow();
             if (targetRootHwnd == IntPtr.Zero || foreground != targetRootHwnd)
                 throw new RpcException(RpcErrorCodes.ActionFailed,
-                    "the target window is not in the foreground — keystrokes would land in whatever window is. " +
+                    "the target window is not in the foreground â€” keystrokes would land in whatever window is. " +
                     "Bring the window forward first, or use 'uia.action setValue' for semantic text entry " +
                     "that works on background windows.");
         }

@@ -25,6 +25,21 @@ public static class Input
     {
         MarkInjection();
         // KEYEVENTF_UNICODE handles arbitrary unicode including surrogate pairs correctly
+        if (delayMsPerChar > 0)
+        {
+            foreach (var rune in text.EnumerateRunes())
+            {
+                var charInputs = new List<Win32.INPUT>(4);
+                foreach (var ch in rune.ToString())
+                {
+                    charInputs.Add(KeyInput(0, ch, Win32.KEYEVENTF_UNICODE));
+                    charInputs.Add(KeyInput(0, ch, Win32.KEYEVENTF_UNICODE | Win32.KEYEVENTF_KEYUP));
+                }
+                Send(charInputs);
+                Thread.Sleep(delayMsPerChar);
+            }
+            return;
+        }
         var inputs = new List<Win32.INPUT>();
         foreach (var rune in text.EnumerateRunes())
         {

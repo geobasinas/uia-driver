@@ -41,7 +41,7 @@ def _raise_for_error(resp: dict) -> None:
 
 
 class UiaDriver:
-    def __init__(self, pipe_path: str = r"\\.\pipe\uia-driver", timeout: float = 30.0):
+    def __init__(self, pipe_path: str = r"\\.\pipe\uia-driver"):
         self._id = 0
         # newline-delimited JSON-RPC: the pipe is a plain file object in binary mode
         self._pipe = os.open(pipe_path, os.O_RDWR | os.O_BINARY)

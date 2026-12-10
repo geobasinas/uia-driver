@@ -83,7 +83,7 @@ public static class WindowManager
 
     private static string Trunc(string s) => s.Length <= 40 ? s : s[..40] + "…";
 
-    private static string GetTitle(IntPtr hwnd)
+    public static string GetTitle(IntPtr hwnd)
     {
         var sb = new StringBuilder(512);
         Win32.GetWindowTextW(hwnd, sb, sb.Capacity);

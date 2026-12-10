@@ -22,17 +22,22 @@ public sealed class UiaDispatcher : IDisposable
         public abstract void Execute();
     }
 
-    private sealed class WorkItem<T>(Func<IUIAutomation, T> fn, TaskCompletionSource<T> tcs) : WorkItem
+    private sealed class WorkItem<T>(Func<IUIAutomation, T> fn, TaskCompletionSource<T> tcs, CancellationTokenRegistration ctReg) : WorkItem
     {
         public override void Execute()
         {
             try
             {
-                tcs.TrySetResult(fn(Uia));
+                if (!tcs.Task.IsCanceled)
+                    tcs.TrySetResult(fn(Uia));
             }
             catch (Exception ex)
             {
                 tcs.TrySetException(ex);
+            }
+            finally
+            {
+                ctReg.Dispose();
             }
         }
     }
@@ -94,9 +99,8 @@ public sealed class UiaDispatcher : IDisposable
     public Task<T> RunAsync<T>(Func<IUIAutomation, T> fn, CancellationToken ct = default)
     {
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (ct.CanBeCanceled)
-            ct.Register(() => tcs.TrySetCanceled(ct));
-        _queue.Add(new WorkItem<T>(fn, tcs));
+        var ctReg = ct.CanBeCanceled ? ct.Register(() => tcs.TrySetCanceled(ct)) : default;
+        _queue.Add(new WorkItem<T>(fn, tcs, ctReg));
         return tcs.Task;
     }
 

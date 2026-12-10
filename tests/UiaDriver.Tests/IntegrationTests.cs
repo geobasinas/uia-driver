@@ -13,7 +13,7 @@ namespace UiaDriver.Tests;
 
 /// <summary>
 /// End-to-end: boots an in-process daemon, launches notepad, snapshots it, types text,
-/// verifies through a fresh snapshot. Requires an interactive Windows session —
+/// verifies through a fresh snapshot. Requires an interactive Windows session â€”
 /// skipped when UIADRIVER_SKIP_INTEGRATION is set or no desktop is available.
 /// </summary>
 public class IntegrationTests : IAsyncLifetime
@@ -47,7 +47,7 @@ public class IntegrationTests : IAsyncLifetime
         _serverCts = new CancellationTokenSource();
         _ = Task.Run(() => _server.RunAsync(_serverCts.Token));
 
-        // Windows 11 notepad multiplexes all windows into ONE shared process � pid targeting
+        // Windows 11 notepad multiplexes all windows into ONE shared process — pid targeting
         // is ambiguous by design. Diff the visible-window set before/after launch instead
         // and target the new window by hwnd, which is unambiguous.
         var preWindows = UiaDriver.Windowing.WindowManager.ListWindows()
@@ -79,7 +79,7 @@ public class IntegrationTests : IAsyncLifetime
     {
         try
         {
-            // notepad is a shared process across windows � killing it would destroy the user's
+            // notepad is a shared process across windows — killing it would destroy the user's
             // other windows. Close just our window via WM_CLOSE; unsaved-content dialogs are
             // avoided because we undo-type nothing (test content remains, harmless in a throwaway window).
             if (_targetHwnd is { } h && h != IntPtr.Zero)
@@ -164,7 +164,7 @@ public class IntegrationTests : IAsyncLifetime
         }
         Assert.Contains("uia-integration-test", val);
 
-        // undo our typing (best effort cleanup of the user's notepad instance is unnecessary —
+        // undo our typing (best effort cleanup of the user's notepad instance is unnecessary â€”
         // this is our own instance and we kill it anyway)
     }
 

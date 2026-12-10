@@ -27,9 +27,9 @@ public sealed class SessionManager
     {
         var hwnd = WindowManager.ResolveTarget(spec);
         Win32.GetWindowThreadProcessId(hwnd, out uint pid);
-        var title = WindowManager.ListWindows().FirstOrDefault(w => w.Hwnd == hwnd.ToInt64())?.Title ?? "";
+        var title = WindowManager.GetTitle(hwnd);
 
-        var id = "s" + (++_nextId);
+        var id = "s" + Interlocked.Increment(ref _nextId);
         _sessions[id] = new SessionEntry { Hwnd = hwnd, Pid = (int)pid, Title = title, AttachedAt = DateTime.UtcNow };
         return new SessionInfo { Session = id, Hwnd = hwnd.ToInt64(), Pid = (int)pid, Title = title };
     }

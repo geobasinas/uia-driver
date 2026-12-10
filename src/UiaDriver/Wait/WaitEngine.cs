@@ -54,7 +54,7 @@ public sealed class WaitEngine(UiaDispatcher dispatcher, ElementStore store)
             return scope;
         }, ct);
 
-        using (registration)
+        try
         {
             // capture state must be declared before any lambda that transitively uses it
             var clock = new MutationClock();
@@ -99,7 +99,7 @@ public sealed class WaitEngine(UiaDispatcher dispatcher, ElementStore store)
                             "settled" => (Environment.TickCount64 - Math.Max(clock.Read(), Input.LastInjectionTickCount64) >= quietMs, null),
                             _ => throw new ArgumentException($"unknown wait condition type '{condition.Type}'"),
                         };
-                    });
+                    }, ct);
 
                     if (result.matched)
                     {
@@ -116,6 +116,11 @@ public sealed class WaitEngine(UiaDispatcher dispatcher, ElementStore store)
                     // transient UIA failures during evaluation must not kill the wait
                 }
             }
+        }
+        finally
+        {
+            try { await dispatcher.RunAsync(_ => registration.Dispose()); }
+            catch { }
         }
     }
 
@@ -201,11 +206,13 @@ public sealed class WaitEngine(UiaDispatcher dispatcher, ElementStore store)
 
     private static async Task<WaitResult> WaitWindowOpened(WaitCondition condition, Stopwatch sw, CancellationToken ct)
     {
+        if (string.IsNullOrEmpty(condition.TitleContains))
+            throw new ArgumentException("windowOpened wait requires 'titleContains'");
         while (true)
         {
             var match = WindowManager.ListWindows().FirstOrDefault(w =>
-                condition.TitleContains == null || w.Title.Contains(condition.TitleContains, StringComparison.OrdinalIgnoreCase));
-            if (condition.TitleContains != null && match != null)
+                w.Title.Contains(condition.TitleContains, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
                 return new WaitResult { Matched = true, ElapsedMs = sw.ElapsedMilliseconds };
             try { await Task.Delay(150, ct); }
             catch (TaskCanceledException) { return new WaitResult { TimedOut = true, ElapsedMs = sw.ElapsedMilliseconds }; }

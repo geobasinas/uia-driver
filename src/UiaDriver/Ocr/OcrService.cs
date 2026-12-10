@@ -17,22 +17,33 @@ public static class OcrService
     public static async Task<OcrReadResult> ReadAsync(IntPtr hwnd, int[]? clipRect, string? language, CancellationToken ct)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var capture = WindowCapture.Capture(hwnd, clipRect);
+        using var capture = WindowCapture.Capture(hwnd);
 
         var engine = CreateEngine(language);
         var result = await engine.RecognizeAsync(capture.Bitmap).AsTask(ct);
 
+        var hasClip = clipRect is { Length: 4 };
         var blocks = new List<OcrBlock>();
         foreach (var line in result.Lines)
         {
             foreach (var word in line.Words)
             {
                 var r = word.BoundingRect;
+                int bx = (int)r.X + capture.OffsetX;
+                int by = (int)r.Y + capture.OffsetY;
+                int bw = (int)r.Width;
+                int bh = (int)r.Height;
+                if (hasClip)
+                {
+                    int cx = bx + bw / 2, cy = by + bh / 2;
+                    if (cx < clipRect![0] || cy < clipRect[1] || cx > clipRect[0] + clipRect[2] || cy > clipRect[1] + clipRect[3])
+                        continue;
+                }
                 blocks.Add(new OcrBlock
                 {
                     Text = word.Text,
                     // convert capture-relative coords back to screen coords
-                    Rect = [(int)r.X + capture.OffsetX, (int)r.Y + capture.OffsetY, (int)r.Width, (int)r.Height],
+                    Rect = [bx, by, bw, bh],
                 });
             }
         }
@@ -146,22 +157,23 @@ public static class OcrService
     }
 }
 
-public sealed class CapturedBitmap
+public sealed class CapturedBitmap : IDisposable
 {
     public required SoftwareBitmap Bitmap { get; init; }
     public required int OffsetX { get; init; }
     public required int OffsetY { get; init; }
     public required int Width { get; init; }
     public required int Height { get; init; }
+
+    public void Dispose() => Bitmap.Dispose();
 }
 
 internal static class WindowCapture
 {
     /// <summary>
     /// Capture the window's client area as a BGRA8 SoftwareBitmap.
-    /// clipRect, when given, is screen-space [x,y,w,h] and crops the capture.
     /// </summary>
-    public static CapturedBitmap Capture(IntPtr hwnd, int[]? clipRect)
+    public static CapturedBitmap Capture(IntPtr hwnd)
     {
         Win32.GetWindowRect(hwnd, out var winRect);
         int width = winRect.Right - winRect.Left;
@@ -174,14 +186,6 @@ internal static class WindowCapture
         // negative height rows are bottom-up from GetDIBits when positive; we use negative height = top-down
         var bitmap = new SoftwareBitmap(BitmapPixelFormat.Bgra8, width, height, BitmapAlphaMode.Ignore);
         CopyIntoBitmap(pixels, bitmap);
-
-        if (clipRect is { Length: 4 })
-        {
-            // crop in software — simpler than re-capturing: OCR the whole thing but adjust offsets so
-            // blocks outside the clip can be filtered. Cheaper path: keep full capture, adjust nothing.
-            // (Full-window OCR of a typical window is 50-200ms; cropping rarely pays for itself.)
-            return new CapturedBitmap { Bitmap = bitmap, OffsetX = winRect.Left, OffsetY = winRect.Top, Width = width, Height = height };
-        }
 
         return new CapturedBitmap { Bitmap = bitmap, OffsetX = winRect.Left, OffsetY = winRect.Top, Width = width, Height = height };
     }

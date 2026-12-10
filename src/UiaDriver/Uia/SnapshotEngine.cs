@@ -7,7 +7,7 @@ namespace UiaDriver.Uia;
 /// <summary>
 /// Tree snapshot engine. The performance core: instead of one cross-process COM call per
 /// node (hundreds of round trips, seconds for big apps), we use a CacheRequest with
-/// TreeScope.Subtree — UIA bulk-fetches the entire tree, all properties included, in a
+/// TreeScope.Subtree â€” UIA bulk-fetches the entire tree, all properties included, in a
 /// small number of cross-process transfers. Everything after that is local memory reads.
 ///
 /// Compaction targets LLM context budgets: container chains with no semantic payload are
@@ -188,7 +188,7 @@ public sealed class SnapshotEngine(UiaDispatcher dispatcher, ElementStore store)
         if (node.Name != null || node.AutomationId != null || node.Value != null)
             return false;
         // "legacy" (LegacyIAccessible is ubiquitous in Win32) and "click" (derived from having
-        // any non-empty rect) are noise for collapse purposes � only semantic patterns count
+        // any non-empty rect) are noise for collapse purposes — only semantic patterns count
         return node.Actions == null || node.Actions.All(a => a is "legacy" or "click");
     }
 
@@ -241,7 +241,7 @@ public sealed class SnapshotEngine(UiaDispatcher dispatcher, ElementStore store)
         if (TryGetCached(el, UiaIds.ValueValueProperty, out var val) && val is string v && v.Length > 0)
             props.Value = v;
 
-        // pattern availability → action verbs (read from cache: zero extra cross-process cost)
+        // pattern availability â†’ action verbs (read from cache: zero extra cross-process cost)
         if (HasPattern(el, UiaIds.IsInvokePatternAvailableProperty)) props.Actions.Add("invoke");
         if (HasPattern(el, UiaIds.IsValuePatternAvailableProperty)) props.Actions.Add("setValue");
         if (HasPattern(el, UiaIds.IsTogglePatternAvailableProperty)) props.Actions.Add("toggle");
@@ -295,7 +295,7 @@ public sealed class SnapshotEngine(UiaDispatcher dispatcher, ElementStore store)
     private static string? Truncate(string? s, int max)
     {
         if (string.IsNullOrEmpty(s)) return null;
-        return s.Length <= max ? s : s[..max] + "…";
+        return s.Length <= max ? s : s[..max] + "â€¦";
     }
 
     private static string? EmptyToNull(string? s) => string.IsNullOrEmpty(s) ? null : s;

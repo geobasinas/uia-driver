@@ -46,7 +46,7 @@ public static class Program
     private static async Task<int> Serve(string[] args)
     {
         // single instance: two daemons on one pipe means clients connect to a random one.
-        // a named mutex is the canonical answer � the pipe ACL doesn't stop a second listener.
+        // a named mutex is the canonical answer — the pipe ACL doesn't stop a second listener.
         using var instanceMutex = new System.Threading.Mutex(initiallyOwned: true, @"Local\uia-driver-single-instance", out bool createdNew);
         if (!createdNew)
         {
@@ -77,7 +77,7 @@ public static class Program
             .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
 
         Console.WriteLine($"uia-driver {VersionInfo.Version} listening on \\\\.\\pipe\\{PipeServer.PipeName}" +
-            (elevated ? " (elevated — admin app automation enabled)" : " (not elevated — admin apps will reject raw input)"));
+            (elevated ? " (elevated â€” admin app automation enabled)" : " (not elevated â€” admin apps will reject raw input)"));
         Console.WriteLine($"token file: {Auth.TokenPath}");
 
         // periodic dead-session sweep
@@ -160,7 +160,7 @@ public static class Program
     }
 
     private const string Usage = """
-        uia-driver — UIA semantics for AI agents
+        uia-driver â€” UIA semantics for AI agents
 
         daemon:
           serve                     run the daemon in the foreground

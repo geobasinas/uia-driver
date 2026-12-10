@@ -47,16 +47,21 @@ public static class Auth
 
     public static void WriteUserOnlyFile(string path, string contents)
     {
-        // write then restrict ACL to the current user only
-        File.WriteAllText(path, contents);
-        var fi = new FileInfo(path);
-        var acl = fi.GetAccessControl();
-        acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToList())
-            acl.RemoveAccessRule(rule);
         var user = WindowsIdentity.GetCurrent().User!;
-        acl.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl, AccessControlType.Allow));
-        fi.SetAccessControl(acl);
+        var fileSecurity = new FileSecurity();
+        fileSecurity.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        fileSecurity.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl, AccessControlType.Allow));
+
+        using var fs = FileSystemAclExtensions.Create(
+            new FileInfo(path),
+            FileMode.Create,
+            FileSystemRights.Write | FileSystemRights.Read,
+            FileShare.None,
+            bufferSize: 4096,
+            FileOptions.None,
+            fileSecurity);
+        using var writer = new StreamWriter(fs, new System.Text.UTF8Encoding(false));
+        writer.Write(contents);
     }
 
     private static void HardenDirectoryAcl(string dir)
@@ -66,6 +71,8 @@ public static class Auth
             var di = new DirectoryInfo(dir);
             var acl = di.GetAccessControl();
             acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().ToList())
+                acl.RemoveAccessRule(rule);
             var user = WindowsIdentity.GetCurrent().User!;
             acl.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl,
                 InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
